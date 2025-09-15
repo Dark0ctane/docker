@@ -1,0 +1,39 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      - VPN_SERVICE_PROVIDER=airvpn
+      - VPN_TYPE=wireguard
+      - WIREGUARD_PRIVATE_KEY=GIVA5d4IBWnfPE4IlQ27lGOJN/pP6aBzozYEB/
+      - WIREGUARD_PRESHARED_KEY=P3GLo4zCroDTr1D3aoxGCSgIjYQlqviXiAv+AMXtOvQ=
+      - WIREGUARD_ADDRESSES=10.160.65.10/32
+      - DNS=10.128.0.1
+      - FIREWALL_VPN_INPUT_PORTS=15954
+    ports:
+      # Expose qBittorrent webui/BT ports on host through the VPN container
+      - "8080:8080"       # qBittorrent Web UI (map to WEBUI_PORT in qbittorrent service)
+      - "6881:6881"       # bittorrent TCP
+      - "6881:6881/udp"   # bittorrent UDP
+    volumes:
+      - /Users/kweinrich/docker/gluetun:/gluetun
+    restart: unless-stopped
+
+  qbittorrent:
+    image: linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    depends_on:
+      - gluetun
+    # Share the gluetun network namespace so all qBittorrent traffic goes through the VPN
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Los_Angeles
+    volumes:
+      - /Users/kweinrich/docker/qbittorrent:/config
+      - /Users/kweinrich/data:/downloads
+    restart: unless-stopped
